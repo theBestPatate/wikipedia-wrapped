@@ -1,0 +1,5 @@
+# Build output
+/target
+
+# Generated report (contains the user's real browsing history)
+/wikipedia-wrapped-*.html
