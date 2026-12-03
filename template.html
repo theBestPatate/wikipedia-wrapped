@@ -1,0 +1,2059 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      html {
+        scroll-padding-top: env(safe-area-inset-top, 0px);
+      }
+      body {
+        margin: 0;
+        padding: 0;
+        font:
+          14px -apple-system,
+          BlinkMacSystemFont,
+          sans-serif;
+        background: #fff;
+        color: #000;
+      }
+      img {
+        max-width: 100%;
+      }
+      [hidden]:not([hidden="until-found" i]) {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <title>Wikipedia Wrapped</title>
+    /*__FONTS__*/
+    <script>
+      /*__ECHARTS__*/
+    </script>
+    <style>
+      /* Layout: one fixed full-viewport stage. One scroll gesture = one page. A constellation of "articles"
+   (canvas) sits behind every page, streaks in the scroll direction on each change, and re-tints per page.
+   Typography: grotesque for numbers, encyclopedia italic serif for article titles, mono for citations and labels. */
+      @property --a {
+        syntax: "<color>";
+        inherits: true;
+        initial-value: #7c5cff;
+      }
+      :root {
+        color-scheme: dark;
+        --bg: #0a0c13;
+        --panel: #11151f;
+        --line: #232a3b;
+        --ink: #eceff6;
+        --dim: #8c95aa;
+        --violet: #7c5cff;
+        --teal: #22d3a7;
+        --warm: #ff8a4c;
+        --f-display:
+          "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", Roboto,
+          sans-serif;
+        --f-serif: "Newsreader", Georgia, "Times New Roman", serif;
+        --f-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+        --ease: cubic-bezier(0.77, 0, 0.18, 1);
+        --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+        --gx: max(16px, env(safe-area-inset-left, 0px));
+        --gy: max(16px, env(safe-area-inset-right, 0px));
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg);
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 400 16px/1.45 var(--f-display);
+        -webkit-font-smoothing: antialiased;
+        transition: --a 1s ease;
+      }
+      body[data-accent="violet"] {
+        --a: var(--violet);
+      }
+      body[data-accent="teal"] {
+        --a: var(--teal);
+      }
+      body[data-accent="warm"] {
+        --a: var(--warm);
+      }
+      :focus-visible {
+        outline: 2px solid var(--a);
+        outline-offset: 3px;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+
+      #fx,
+      .glow,
+      .grain,
+      .ghost {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+      }
+      #fx {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .glow {
+        background:
+          radial-gradient(
+            640px circle at var(--mx, 72%) var(--my, 28%),
+            color-mix(in srgb, var(--a) 20%, transparent),
+            transparent 62%
+          ),
+          radial-gradient(
+            1000px circle at 8% 105%,
+            color-mix(in srgb, var(--a) 11%, transparent),
+            transparent 60%
+          );
+      }
+      .grain {
+        z-index: 4;
+        opacity: 0.07;
+        mix-blend-mode: overlay;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      }
+      .ghost {
+        display: flex;
+        align-items: flex-end;
+        justify-content: flex-end;
+        overflow: hidden;
+        padding-right: var(--gy);
+        font: 800 min(52vw, 640px)/0.74 var(--f-display);
+        letter-spacing: -0.06em;
+        color: transparent;
+        -webkit-text-stroke: 1px color-mix(in srgb, var(--a) 30%, transparent);
+        opacity: 0.55;
+      }
+      .ghost.swap {
+        animation: gh 1.1s var(--ease-out) backwards;
+      }
+      @keyframes gh {
+        from {
+          opacity: 0;
+          transform: translateY(var(--gd, 60px));
+        }
+      }
+
+      /* chrome */
+      .top {
+        position: fixed;
+        z-index: 5;
+        left: 0;
+        right: 0;
+        top: 0;
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        padding: calc(env(safe-area-inset-top, 0px) + 18px) var(--gy) 0
+          var(--gx);
+        pointer-events: none;
+        font: 500 11px/1 var(--f-mono);
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--dim);
+      }
+      .top b {
+        color: var(--ink);
+        font-weight: 500;
+      }
+      .top i {
+        font-style: normal;
+        margin-left: 14px;
+        color: var(--a);
+      }
+      .progress {
+        position: fixed;
+        z-index: 6;
+        left: 0;
+        right: 0;
+        bottom: env(safe-area-inset-bottom, 0px);
+        height: 2px;
+        background: transparent;
+      }
+      .progress i {
+        display: block;
+        height: 100%;
+        background: var(--a);
+        transform-origin: left;
+        transform: scaleX(0);
+        transition: transform 0.9s var(--ease);
+      }
+      .dots {
+        position: fixed;
+        z-index: 5;
+        right: calc(env(safe-area-inset-right, 0px) + 20px);
+        top: 50%;
+        transform: translateY(-50%);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .dots button {
+        position: relative;
+        width: 10px;
+        height: 10px;
+        padding: 0;
+        border: 1px solid var(--dim);
+        border-radius: 99px;
+        background: transparent;
+        cursor: pointer;
+        transition:
+          height 0.5s var(--ease-out),
+          background 0.3s,
+          border-color 0.3s;
+      }
+      .dots button.on {
+        height: 28px;
+        background: var(--a);
+        border-color: var(--a);
+      }
+      .dots button span {
+        position: absolute;
+        right: 22px;
+        top: 50%;
+        transform: translate(6px, -50%);
+        opacity: 0;
+        pointer-events: none;
+        white-space: nowrap;
+        font: 500 11px/1 var(--f-mono);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--ink);
+        transition:
+          opacity 0.25s,
+          transform 0.25s;
+      }
+      .dots button:hover span,
+      .dots button:focus-visible span {
+        opacity: 1;
+        transform: translate(0, -50%);
+      }
+      @media (max-width: 760px) {
+        .dots {
+          display: none;
+        }
+        .top i {
+          display: none;
+        }
+      }
+
+      /* stage + pages */
+      #stage {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+      }
+      .page {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: none;
+        visibility: hidden;
+        opacity: 0;
+        transform: translateY(var(--ty, 0));
+        transition:
+          transform 0.9s var(--ease),
+          opacity 0.5s ease,
+          visibility 0s 0.9s;
+      }
+      .page::-webkit-scrollbar {
+        display: none;
+      }
+      .page.is-before {
+        --ty: -14vh;
+      }
+      .page.is-after {
+        --ty: 14vh;
+      }
+      .page.is-active {
+        visibility: visible;
+        opacity: 1;
+        transform: none;
+        transition:
+          transform 0.95s var(--ease) 0.1s,
+          opacity 0.7s ease 0.18s,
+          visibility 0s;
+      }
+      .inner {
+        margin: auto;
+        width: 100%;
+        max-width: 1200px;
+        padding: calc(env(safe-area-inset-top, 0px) + 72px) var(--gy)
+          calc(env(safe-area-inset-bottom, 0px) + 56px) var(--gx);
+      }
+      @media (min-width: 761px) {
+        .inner {
+          padding-right: max(56px, var(--gy));
+          padding-left: max(40px, var(--gx));
+        }
+      }
+
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(38px);
+          filter: blur(8px);
+        }
+      }
+      .page.is-active [data-r] {
+        animation: rise 1s var(--ease-out) backwards;
+        animation-delay: calc(var(--i, 0) * 80ms + 320ms);
+      }
+
+      /* type */
+      .label {
+        margin: 0 0 18px;
+        font: 500 12px/1 var(--f-mono);
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: var(--a);
+      }
+      h1,
+      h2 {
+        margin: 0;
+      }
+      h2 {
+        font: 800 clamp(38px, 6.4vw, 92px)/0.94 var(--f-display);
+        font-stretch: 80%;
+        letter-spacing: -0.035em;
+        text-wrap: balance;
+      }
+      .lede {
+        margin: 22px 0 0;
+        max-width: 30em;
+        font: 400 clamp(18px, 1.9vw, 24px)/1.45 var(--f-serif);
+        color: color-mix(in srgb, var(--ink) 78%, var(--dim));
+      }
+      .lede b {
+        font-weight: 600;
+        color: var(--ink);
+      }
+      .note {
+        margin: 18px 0 0;
+        font: 500 12px/1.5 var(--f-mono);
+        letter-spacing: 0.04em;
+        color: var(--dim);
+      }
+      .split {
+        display: grid;
+        grid-template-columns: 1.15fr 1fr;
+        gap: clamp(28px, 6vw, 96px);
+        align-items: center;
+      }
+      @media (max-width: 860px) {
+        .split {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* 1 hero */
+      .hero h1 {
+        font: 800 clamp(52px, 12.4vw, 184px)/0.9 var(--f-display);
+        font-stretch: 78%;
+        letter-spacing: -0.04em;
+      }
+      .row {
+        display: block;
+      }
+      .ch {
+        display: inline-block;
+        transition: transform 0.35s var(--ease-out);
+      }
+      .ch:hover {
+        transform: translateY(-8px) skewX(-7deg);
+      }
+      .page.is-active .ch {
+        animation: chIn 1.15s var(--ease-out) backwards;
+        animation-delay: calc(var(--c) * 42ms + 250ms);
+      }
+      @keyframes chIn {
+        from {
+          transform: translateY(62%) rotate(7deg);
+          opacity: 0;
+          filter: blur(10px);
+        }
+      }
+      .hero .lede {
+        margin-top: 34px;
+      }
+      .hint {
+        position: absolute;
+        left: var(--gx);
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 26px);
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        font: 500 11px/1 var(--f-mono);
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: var(--dim);
+      }
+      .hint i {
+        display: block;
+        width: 1px;
+        height: 38px;
+        background: linear-gradient(var(--a), transparent);
+        transform-origin: top;
+        animation: drip 1.9s ease-in-out infinite;
+      }
+      @keyframes drip {
+        0% {
+          transform: scaleY(0);
+        }
+        55% {
+          transform: scaleY(1);
+          opacity: 1;
+        }
+        100% {
+          transform: scaleY(1);
+          opacity: 0;
+        }
+      }
+      @media (hover: none) {
+        .h-d {
+          display: none;
+        }
+      }
+      @media (hover: hover) {
+        .h-t {
+          display: none;
+        }
+      }
+
+      /* 2 numbers + infobox */
+      .bignum {
+        font: 800 clamp(110px, 24vw, 330px)/0.8 var(--f-display);
+        font-stretch: 80%;
+        letter-spacing: -0.06em;
+        font-variant-numeric: tabular-nums;
+        background: linear-gradient(
+          100deg,
+          var(--ink) 30%,
+          color-mix(in srgb, var(--a) 70%, var(--ink))
+        );
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .unit {
+        margin: 18px 0 0;
+        font: 500 clamp(16px, 1.6vw, 20px)/1.2 var(--f-mono);
+        letter-spacing: 0.04em;
+      }
+      .refs {
+        margin: 26px 0 0;
+        font: 400 13px/1.5 var(--f-serif);
+        color: var(--dim);
+        max-width: 34em;
+      }
+      .refs sup {
+        font: 500 11px var(--f-mono);
+        color: var(--a);
+        margin-right: 6px;
+      }
+      .infobox {
+        width: min(100%, 380px);
+        margin-left: auto;
+        background: color-mix(in srgb, var(--panel) 86%, transparent);
+        border: 1px solid var(--line);
+        border-radius: 3px;
+        backdrop-filter: blur(10px);
+        font-size: 14px;
+      }
+      @media (max-width: 860px) {
+        .infobox {
+          margin-left: 0;
+        }
+      }
+      .infobox table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      .infobox caption {
+        padding: 12px 14px;
+        background: color-mix(in srgb, var(--a) 34%, var(--panel));
+        font: 700 15px/1.2 var(--f-display);
+        text-align: center;
+        border-radius: 3px 3px 0 0;
+      }
+      .infobox th,
+      .infobox td {
+        padding: 10px 14px;
+        text-align: left;
+        vertical-align: top;
+        border-top: 1px solid var(--line);
+      }
+      .infobox th {
+        width: 42%;
+        font-weight: 600;
+        color: var(--dim);
+      }
+      .infobox td {
+        font-variant-numeric: tabular-nums;
+      }
+      .infobox td small {
+        display: block;
+        color: var(--dim);
+        font: 400 12px var(--f-mono);
+      }
+      .figcap {
+        margin: 0;
+        padding: 10px 14px;
+        border-top: 1px solid var(--line);
+        font: 400 12px/1.4 var(--f-serif);
+        font-style: italic;
+        color: var(--dim);
+      }
+
+      /* 3 ring */
+      .ringwrap {
+        position: relative;
+        width: min(100%, 62vh, 560px);
+        aspect-ratio: 1;
+        margin-inline: auto;
+      }
+      .ringwrap svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+        overflow: visible;
+        touch-action: pan-y;
+        cursor: crosshair;
+      }
+      .ringc {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        text-align: center;
+      }
+      .ringc b {
+        font: 800 clamp(38px, 6.6vw, 84px)/1 var(--f-display);
+        font-stretch: 80%;
+        letter-spacing: -0.04em;
+        font-variant-numeric: tabular-nums;
+      }
+      .ringc span {
+        margin-top: 6px;
+        font: 500 11px/1.4 var(--f-mono);
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--dim);
+        max-width: 12em;
+      }
+      .rb {
+        stroke: color-mix(in srgb, var(--a) 44%, var(--panel));
+        stroke-linecap: round;
+        stroke-width: 12;
+        transition: stroke 0.2s;
+      }
+      .rb.pk {
+        stroke: var(--a);
+      }
+      .rb.pk2 {
+        stroke: var(--warm);
+      }
+      .rb.hv {
+        stroke: var(--ink);
+      }
+      .rg {
+        fill: none;
+        stroke: var(--line);
+        stroke-width: 1;
+      }
+      .rt2 {
+        fill: var(--dim);
+        font: 500 12px var(--f-mono);
+        letter-spacing: 0.1em;
+        text-anchor: middle;
+        dominant-baseline: middle;
+      }
+      .hand {
+        stroke: var(--ink);
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        opacity: 0.8;
+      }
+      .hand-tip {
+        fill: var(--ink);
+      }
+
+      /* 4 weekdays — rendered with ECharts in #wk */
+
+      /* 5 + 6 lists */
+      .list {
+        margin-top: 34px;
+      }
+      .r3 {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: clamp(16px, 3.4vw, 52px);
+        align-items: center;
+        padding: clamp(14px, 2.6vh, 30px) 0;
+        border-top: 1px solid var(--line);
+        transition:
+          padding-left 0.6s var(--ease-out),
+          border-color 0.4s;
+      }
+      .r3:last-child {
+        border-bottom: 1px solid var(--line);
+      }
+      .r3:hover {
+        padding-left: 18px;
+        border-color: var(--a);
+      }
+      .rk {
+        min-width: 1.05ch;
+        font: 800 clamp(56px, 10vw, 136px)/0.8 var(--f-display);
+        color: transparent;
+        -webkit-text-stroke: 1.5px var(--a);
+        letter-spacing: -0.04em;
+      }
+      .rtt {
+        margin: 0;
+        font: italic 500 clamp(30px, 5.4vw, 78px)/1.02 var(--f-serif);
+        letter-spacing: -0.01em;
+        overflow-wrap: anywhere;
+      }
+      .rm {
+        margin-top: 12px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 16px;
+        font: 500 12px/1.4 var(--f-mono);
+        letter-spacing: 0.05em;
+        color: var(--dim);
+      }
+      .rm b {
+        color: var(--ink);
+        font-weight: 500;
+      }
+      .pips {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 5px;
+      }
+      .pips i {
+        display: block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--a);
+      }
+      .pips.sq i {
+        width: 6px;
+        height: 16px;
+        border-radius: 1px;
+      }
+      .page.is-active .pips i {
+        animation: pop 0.55s var(--ease-out) backwards;
+        animation-delay: calc(var(--k) * 65ms + 800ms);
+      }
+      @keyframes pop {
+        from {
+          transform: scale(0);
+          opacity: 0;
+        }
+      }
+
+      /* 7 shape */
+      .donutwrap {
+        position: relative;
+        width: min(100%, 56vh, 440px);
+        margin-inline: auto;
+      }
+      .donutwrap svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .donutc {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        aspect-ratio: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+      }
+      .donutc b {
+        font: 800 clamp(44px, 7vw, 92px)/1 var(--f-display);
+        font-stretch: 80%;
+        letter-spacing: -0.04em;
+        font-variant-numeric: tabular-nums;
+      }
+      .donutc span {
+        margin-top: 6px;
+        font: 500 11px/1 var(--f-mono);
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--dim);
+      }
+      .donutwrap figcaption {
+        margin-top: 14px;
+        text-align: center;
+        font: italic 400 14px/1.4 var(--f-serif);
+        color: var(--dim);
+      }
+      .facts {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 30px;
+      }
+      .fact {
+        padding: 16px 18px;
+        background: color-mix(in srgb, var(--panel) 84%, transparent);
+        border: 1px solid var(--line);
+        border-radius: 3px;
+        backdrop-filter: blur(8px);
+      }
+      .fact b {
+        display: block;
+        font: 800 clamp(30px, 3.6vw, 46px)/1 var(--f-display);
+        font-stretch: 82%;
+        letter-spacing: -0.03em;
+        font-variant-numeric: tabular-nums;
+        color: var(--a);
+      }
+      .fact p {
+        margin: 8px 0 0;
+        font: 400 14px/1.4 var(--f-serif);
+        color: var(--dim);
+      }
+      .fact sup {
+        font: 500 10px var(--f-mono);
+        color: var(--a);
+        white-space: nowrap;
+      }
+      .fact.wide {
+        grid-column: 1/-1;
+      }
+      @media (max-width: 520px) {
+        .facts {
+          grid-template-columns: 1fr;
+        }
+        .fact.wide {
+          grid-column: auto;
+        }
+      }
+
+      /* 8 chronotype */
+      .pill {
+        display: inline-block;
+        margin: 0 0 14px;
+        padding: 6px 12px;
+        border: 1px solid var(--line);
+        border-radius: 99px;
+        font: 500 11px/1 var(--f-mono);
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--dim);
+      }
+      .you {
+        margin: 0;
+        font: 500 clamp(18px, 2vw, 26px)/1 var(--f-serif);
+        color: var(--dim);
+      }
+      .big-i {
+        margin: 6px 0 0;
+        font: italic 500 clamp(56px, 11.4vw, 170px)/0.9 var(--f-serif);
+        letter-spacing: -0.03em;
+        text-wrap: balance;
+      }
+      .scene {
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        overflow: hidden;
+        background: var(--panel);
+      }
+      .scene svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .hist {
+        display: flex;
+        align-items: flex-end;
+        gap: 3px;
+        height: 64px;
+        padding: 12px 14px 0;
+        background: var(--panel);
+      }
+      .hb {
+        flex: 1;
+        min-width: 0;
+        background: color-mix(in srgb, var(--a) 28%, var(--panel));
+        height: var(--h);
+        border-radius: 1px 1px 0 0;
+        transition: background 0.2s;
+      }
+      .hb.on {
+        background: var(--a);
+      }
+      .ctl {
+        padding: 10px 14px 14px;
+        background: var(--panel);
+      }
+      .ctl input {
+        width: 100%;
+        margin: 0;
+        accent-color: var(--a);
+      }
+      .ctl output {
+        display: block;
+        margin-top: 8px;
+        font: 500 12px/1.4 var(--f-mono);
+        letter-spacing: 0.06em;
+        color: var(--dim);
+      }
+      .ctl output b {
+        color: var(--ink);
+        font-weight: 500;
+      }
+      .sky-ground {
+        fill: var(--bg);
+      }
+
+      /* 9 outro */
+      .btns {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 28px;
+      }
+      .btn {
+        appearance: none;
+        cursor: pointer;
+        padding: 14px 20px;
+        border: 1px solid var(--dim);
+        border-radius: 2px;
+        background: transparent;
+        color: var(--ink);
+        font: 500 12px/1 var(--f-mono);
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        transition:
+          background 0.25s,
+          color 0.25s,
+          border-color 0.25s;
+      }
+      .btn:hover {
+        background: var(--a);
+        border-color: var(--a);
+        color: var(--bg);
+      }
+      .summary {
+        margin: 22px 0 0;
+        max-width: 36em;
+        font: 500 13px/1.6 var(--f-mono);
+        color: var(--dim);
+        user-select: all;
+      }
+      .hist-log {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        border: 1px solid var(--line);
+        border-radius: 3px;
+        background: color-mix(in srgb, var(--panel) 86%, transparent);
+        backdrop-filter: blur(8px);
+      }
+      .hist-log h3 {
+        margin: 0;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--line);
+        font: 700 15px/1.2 var(--f-display);
+      }
+      .hist-log li {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 4px 16px;
+        padding: 12px 16px;
+        border-top: 1px solid var(--line);
+        font: 400 13px/1.45 var(--f-mono);
+      }
+      .hist-log li:first-of-type {
+        border-top: 0;
+      }
+      .hist-log time {
+        color: var(--a);
+      }
+      .hist-log span {
+        color: var(--dim);
+      }
+      .hist-log span b {
+        color: var(--ink);
+        font-weight: 500;
+      }
+      .foot {
+        margin-top: 26px;
+        font: 500 11px/1.6 var(--f-mono);
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--dim);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-delay: 0s !important;
+          transition-duration: 0.01ms !important;
+          transition-delay: 0s !important;
+        }
+      }
+    </style>
+
+    <canvas id="fx" aria-hidden="true"></canvas>
+    <div class="glow" aria-hidden="true"></div>
+    <div class="ghost" id="ghost" aria-hidden="true">01</div>
+    <div class="grain" aria-hidden="true"></div>
+
+    <header class="top">
+      <span>Wikipedia Wrapped</span
+      ><span
+        ><b id="cnt">01</b> / <span id="tot">09</span
+        ><i id="ptitle">Intro</i></span
+      >
+    </header>
+    <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+    <nav class="dots" id="dots" aria-label="Pages"></nav>
+    <div class="sr" id="live" aria-live="polite"></div>
+
+    <main id="stage">
+      <section
+        class="page hero"
+        data-id="intro"
+        data-title="Intro"
+        data-accent="violet"
+      >
+        <div class="inner">
+          <p class="label" data-r>Wikipedia Wrapped</p>
+          <h1 aria-label="Your 2026 in Wikipedia">
+            <span class="row" data-split aria-hidden="true">Your</span>
+            <span class="row" data-split data-hue aria-hidden="true">2026</span>
+            <span class="row" data-split aria-hidden="true">in Wikipedia</span>
+          </h1>
+          <p class="lede" data-r>
+            In <span data-f="year"></span> you opened
+            <b data-f="unique"></b> different articles,
+            <b data-f="visits"></b> times. This is what kept pulling you back.
+          </p>
+          <p class="note" data-r>Ready ? Let's go !</p>
+        </div>
+        <div class="hint" aria-hidden="true">
+          <i></i><span class="h-d">Scroll</span
+          ><span class="h-t">Swipe up</span>
+        </div>
+      </section>
+
+      <section
+        class="page"
+        data-id="numbers"
+        data-title="Numbers"
+        data-accent="violet"
+      >
+        <div class="inner split">
+          <div>
+            <p class="label" data-r>The year in numbers</p>
+            <div class="bignum" data-r>
+              <span id="hero-visits" data-count="0">0</span>
+            </div>
+            <p class="unit" data-r>visits to Wikipedia</p>
+            <p class="lede" data-r>
+              That is <b data-f="perday"></b> visits on each day you showed up,
+              reloads removed.
+            </p>
+            <p class="refs" data-r>
+              <sup>1.</sup>Counted from your own browser history, read on your
+              own machine.
+            </p>
+          </div>
+          <aside class="infobox" data-r aria-label="Reader summary">
+            <table>
+              <caption>
+                Reader,
+                <span data-f="year"></span>
+              </caption>
+              <tbody id="info"></tbody>
+            </table>
+            <p class="figcap">
+              Reader summary for <span data-f="year"></span>.
+            </p>
+          </aside>
+        </div>
+      </section>
+
+      <section
+        class="page"
+        data-id="hours"
+        data-title="Hours"
+        data-accent="teal"
+      >
+        <div class="inner split">
+          <div class="ringwrap" data-r>
+            <svg
+              id="ring"
+              viewBox="0 0 640 640"
+              role="img"
+              aria-label="Radial chart of your visits by hour of day"
+            ></svg>
+            <div class="ringc">
+              <b id="rh">20:00</b><span id="rs">your busiest hour</span>
+            </div>
+          </div>
+          <div>
+            <p class="label" data-r>When you read</p>
+            <h2 data-r>Your day has a shape.</h2>
+            <p class="lede" data-r>
+              Each bar is one hour of the day, midnight at the top. A hand
+              sweeps the clock once, and the tall bars are where you read most.
+            </p>
+            <p class="note" data-r>Move over the ring to read an hour.</p>
+          </div>
+        </div>
+      </section>
+
+      <section
+        class="page"
+        data-id="days"
+        data-title="Weekdays"
+        data-accent="warm"
+      >
+        <div class="inner">
+          <p class="label" data-r>When you read</p>
+          <h2 data-r id="wtitle">Tuesday is your day.</h2>
+          <p class="lede" data-r>
+            Visits by weekday, scaled to your busiest one.
+          </p>
+          <div id="wk" data-r style="width: 100%; height: 340px"></div>
+        </div>
+      </section>
+
+      <section
+        class="page"
+        data-id="obsessions"
+        data-title="Obsessions"
+        data-accent="violet"
+      >
+        <div class="inner">
+          <p class="label" data-r>On repeat</p>
+          <h2 data-r>Your obsessions.</h2>
+          <div class="list" id="obs"></div>
+        </div>
+      </section>
+
+      <section
+        class="page"
+        data-id="stalks"
+        data-title="Stalks"
+        data-accent="teal"
+      >
+        <div class="inner">
+          <p class="label" data-r>Slow burns</p>
+          <h2 data-r>The ones that never let you go.</h2>
+          <div class="list" id="stalks"></div>
+          <p class="note" data-r id="plus"></p>
+        </div>
+      </section>
+
+      <section
+        class="page"
+        data-id="shape"
+        data-title="Shape"
+        data-accent="warm"
+      >
+        <div class="inner split">
+          <figure class="donutwrap" data-r>
+            <div id="donut" style="width: 100%; height: 100%"></div>
+            <div class="donutc">
+              <b id="donut-pct" data-count="0" data-dec="1" data-suf="%">0%</b
+              ><span>read once</span>
+            </div>
+            <figcaption id="dcap"></figcaption>
+          </figure>
+          <div>
+            <p class="label" data-r>The shape of your reading</p>
+            <h2 data-r id="shape-title"></h2>
+            <div class="facts" id="facts"></div>
+          </div>
+        </div>
+      </section>
+
+      <section
+        class="page"
+        data-id="chrono"
+        data-title="Chronotype"
+        data-accent="warm"
+      >
+        <div class="inner split">
+          <div>
+            <span class="pill" data-r>Chronotype</span>
+            <p class="you" data-r>You are</p>
+            <p class="big-i" data-r id="chrono"></p>
+            <p class="lede" data-r>Drag the sun to see how the day fills up.</p>
+          </div>
+          <div class="scene" data-r>
+            <svg
+              id="sky"
+              viewBox="0 0 1000 360"
+              role="img"
+              aria-label="Sun and moon moving across the sky as the hour changes"
+            >
+              <defs>
+                <linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1">
+                  <stop id="s1" offset="0" stop-color="#231a4d"></stop>
+                  <stop id="s2" offset="1" stop-color="#8a3f6e"></stop>
+                </linearGradient>
+                <radialGradient id="glowg">
+                  <stop offset="0" stop-color="#fff" stop-opacity=".55"></stop>
+                  <stop offset="1" stop-color="#fff" stop-opacity="0"></stop>
+                </radialGradient>
+              </defs>
+              <rect width="1000" height="360" fill="url(#skyg)"></rect>
+              <g id="stars"></g>
+              <path
+                d="M40 300 Q500 -60 960 300"
+                fill="none"
+                stroke="#fff"
+                stroke-opacity=".14"
+                stroke-dasharray="3 7"
+              ></path>
+              <circle id="orbglow" r="90" fill="url(#glowg)"></circle>
+              <circle id="orb" r="26"></circle>
+              <path
+                class="sky-ground"
+                d="M0 300 C120 280 220 312 340 296 C470 280 560 314 690 298 C810 284 900 308 1000 294 L1000 360 L0 360 Z"
+              ></path>
+            </svg>
+            <div class="hist" id="hist" aria-hidden="true"></div>
+            <div class="ctl">
+              <input
+                id="hr"
+                type="range"
+                min="0"
+                max="23"
+                step="1"
+                value="20"
+                aria-label="Hour of day"
+                aria-describedby="hrout"
+              />
+              <output id="hrout" for="hr"></output>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section
+        class="page"
+        data-id="outro"
+        data-title="The end"
+        data-accent="violet"
+      >
+        <div class="inner">
+          <p class="label" data-r>That is a wrap</p>
+          <h2 data-r>
+            That was your <span data-f="year"></span> on Wikipedia.
+          </h2>
+          <p class="foot" data-r>Happy Geeking !</p>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      (() => {
+        "use strict";
+        const $ = (s, r = document) => r.querySelector(s),
+          $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+        const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const clamp = (v, a, b) => Math.min(b, Math.max(a, v)),
+          lerp = (a, b, t) => a + (b - a) * t,
+          pad = (n) => String(n).padStart(2, "0");
+        const E = {
+          out: (t) => 1 - Math.pow(1 - t, 4),
+          expo: (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t)),
+          io: (t) =>
+            t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2,
+          lin: (t) => t,
+        };
+
+        /* ---------- Your data. Swap these numbers for your own SQL results. ---------- */
+        const DATA = __WRAPPED_DATA__;
+        const DAYS = {
+          Sun: "Sunday",
+          Mon: "Monday",
+          Tue: "Tuesday",
+          Wed: "Wednesday",
+          Thu: "Thursday",
+          Fri: "Friday",
+          Sat: "Saturday",
+        };
+        const LABELS = __WRAPPED_LABELS__;
+
+        /* ---------- scalar fills ---------- */
+        const SCALAR = {
+          year: DATA.year,
+          visits: DATA.visits,
+          unique: DATA.unique,
+          days: DATA.days,
+          perday: (DATA.visits / DATA.days).toFixed(1),
+        };
+        $$("[data-f]").forEach((el) => {
+          el.textContent = SCALAR[el.dataset.f];
+        });
+        $("#hero-visits").dataset.count = DATA.visits;
+        $("#donut-pct").dataset.count = (
+          (100 * DATA.once.n) /
+          (DATA.once.of || 1)
+        ).toFixed(1);
+
+        /* ---------- hero letters ---------- */
+        {
+          const hex = (h) =>
+            [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+          const stops = [hex("#7c5cff"), hex("#22d3a7"), hex("#ff8a4c")];
+          let c = 0;
+          $$("[data-split]").forEach((row) => {
+            const txt = row.textContent;
+            row.textContent = "";
+            const hue = row.hasAttribute("data-hue");
+            Array.from(txt).forEach((ch, k) => {
+              const s = document.createElement("span");
+              s.className = "ch";
+              s.style.setProperty("--c", c++);
+              s.textContent = ch === " " ? " " : ch;
+              if (hue) {
+                const t = (k / Math.max(1, txt.length - 1)) * 2,
+                  i = Math.min(1, Math.floor(t)),
+                  f = t - i;
+                s.style.color =
+                  "rgb(" +
+                  stops[i]
+                    .map((v, j) => Math.round(lerp(v, stops[i + 1][j], f)))
+                    .join(",") +
+                  ")";
+              }
+              row.appendChild(s);
+            });
+          });
+        }
+
+        /* ---------- infobox ---------- */
+        $("#info").innerHTML = [
+          ["Page views", DATA.visits],
+          ["Unique articles", DATA.unique],
+          ["Active days", DATA.days],
+          [
+            "Busiest day",
+            DATA.busiestDay.label +
+              "<small>" +
+              DATA.busiestDay.visits +
+              " visits</small>",
+          ],
+          ["Busiest hour", pad(DATA.busiestHour) + ":00"],
+          ["Chronotype", DATA.chrono],
+        ]
+          .map(
+            (r) =>
+              '<tr><th scope="row">' + r[0] + "</th><td>" + r[1] + "</td></tr>",
+          )
+          .join("");
+
+        /* ---------- radial hour chart ---------- */
+        const NS = "http://www.w3.org/2000/svg",
+          ring = $("#ring");
+        const CX = 320,
+          R0 = 118,
+          LM = 158;
+        const pol = (r, deg) => {
+          const a = ((deg - 90) * Math.PI) / 180;
+          return [CX + r * Math.cos(a), CX + r * Math.sin(a)];
+        };
+        const mkEl = (n, at, p) => {
+          const e = document.createElementNS(NS, n);
+          for (const k in at) e.setAttribute(k, at[k]);
+          (p || ring).appendChild(e);
+          return e;
+        };
+        [0, 0.5, 1].forEach((f) =>
+          mkEl("circle", {
+            cx: CX,
+            cy: CX,
+            r: R0 + LM * f,
+            class: "rg",
+            "stroke-dasharray": f ? "2 6" : "0",
+          }),
+        );
+        for (let h = 0; h < 24; h += 3) {
+          const p = pol(R0 + LM + 30, h * 15);
+          const t = mkEl("text", { x: p[0], y: p[1], class: "rt2" });
+          t.textContent = pad(h);
+        }
+        const bars = DATA.hours.map((v, h) => {
+          const b = mkEl("line", {
+            class:
+              "rb" +
+              (h === DATA.busiestHour
+                ? " pk"
+                : h === DATA.secondHour
+                  ? " pk2"
+                  : ""),
+          });
+          b.dataset.h = h;
+          return b;
+        });
+        const hand = mkEl("line", { class: "hand" }),
+          tip = mkEl("circle", { r: 5, class: "hand-tip" });
+        function drawRing(growFn, handDeg) {
+          bars.forEach((b, h) => {
+            const len = (DATA.hours[h] / 100) * LM * growFn(h),
+              p1 = pol(R0, h * 15),
+              p2 = pol(R0 + Math.max(0.1, len), h * 15);
+            b.setAttribute("x1", p1[0]);
+            b.setAttribute("y1", p1[1]);
+            b.setAttribute("x2", p2[0]);
+            b.setAttribute("y2", p2[1]);
+          });
+          const e = pol(R0 + LM + 10, handDeg),
+            s = pol(R0 - 18, handDeg);
+          hand.setAttribute("x1", s[0]);
+          hand.setAttribute("y1", s[1]);
+          hand.setAttribute("x2", e[0]);
+          hand.setAttribute("y2", e[1]);
+          tip.setAttribute("cx", e[0]);
+          tip.setAttribute("cy", e[1]);
+        }
+        const ringIdle = () => {
+          $("#rh").textContent = pad(DATA.busiestHour) + ":00";
+          $("#rs").textContent = "your busiest hour";
+        };
+        drawRing(() => 1, DATA.busiestHour * 15);
+        ring.addEventListener("pointermove", (e) => {
+          const r = ring.getBoundingClientRect(),
+            x = ((e.clientX - r.left) / r.width) * 640 - CX,
+            y = ((e.clientY - r.top) / r.height) * 640 - CX;
+          const d = Math.hypot(x, y);
+          bars.forEach((b) => b.classList.remove("hv"));
+          if (d < R0 - 20 || d > R0 + LM + 50) {
+            ringIdle();
+            return;
+          }
+          const deg = ((Math.atan2(y, x) * 180) / Math.PI + 90 + 360) % 360,
+            h = Math.round(deg / 15) % 24;
+          bars[h].classList.add("hv");
+          $("#rh").textContent = pad(h) + ":00";
+          $("#rs").textContent = DATA.hourCounts[h] + " visits";
+        });
+        ring.addEventListener("pointerleave", () => {
+          bars.forEach((b) => b.classList.remove("hv"));
+          ringIdle();
+        });
+
+        /* ---------- weekdays ---------- */
+        {
+          const peak = DATA.weekdays.reduce((a, b) => (b[1] > a[1] ? b : a));
+          $("#wtitle").textContent = DAYS[peak[0]] + " is your day.";
+          const wk = echarts.init($("#wk"), null, { renderer: "canvas" });
+          wk.setOption({
+            grid: { left: 36, right: 16, top: 20, bottom: 28 },
+            xAxis: {
+              type: "category",
+              data: DATA.weekdays.map((w) => w[0]),
+              axisLine: { lineStyle: { color: "#2a3040" } },
+              axisLabel: { color: "#8c95aa", fontSize: 12 },
+            },
+            yAxis: {
+              type: "value",
+              splitLine: { lineStyle: { color: "#1a2030" } },
+              axisLabel: { color: "#8c95aa", fontSize: 11 },
+            },
+            tooltip: { trigger: "axis" },
+            series: [
+              {
+                type: "bar",
+                barWidth: "55%",
+                data: DATA.weekdays.map((w) => ({
+                  value: w[1],
+                  itemStyle: {
+                    color: w === peak ? "#22d3a7" : "#7c5cff",
+                    borderRadius: [4, 4, 0, 0],
+                  },
+                })),
+              },
+            ],
+          });
+          addEventListener("resize", () => wk.resize());
+        }
+
+        /* ---------- obsessions + stalks ---------- */
+        $("#obs").innerHTML = DATA.obsessions
+          .map(
+            (o, i) =>
+              '<div class="r3" data-r><div class="rk" aria-hidden="true">' +
+              (i + 1) +
+              '</div><div><h3 class="rtt">' +
+              o.t +
+              '</h3><div class="rm"><b>' +
+              o.v +
+              ' visits</b><span class="pips sq" aria-hidden="true">' +
+              Array.from(
+                { length: o.v },
+                (_, k) => '<i style="--k:' + k + '"></i>',
+              ).join("") +
+              "</span><span>" +
+              o.meta.join(" · ") +
+              "</span></div></div></div>",
+          )
+          .join("");
+        $("#stalks").innerHTML = DATA.stalks
+          .map(
+            (o, i) =>
+              '<div class="r3" data-r><div class="rk" aria-hidden="true">' +
+              (i + 1) +
+              '</div><div><h3 class="rtt">' +
+              o.t +
+              '</h3><div class="rm"><b>' +
+              o.v +
+              " visits</b><span>across " +
+              o.months +
+              " months</span><span>since " +
+              o.since +
+              '</span></div><div class="rm"><span class="pips" aria-hidden="true">' +
+              Array.from(
+                { length: o.v },
+                (_, k) => '<i style="--k:' + k + '"></i>',
+              ).join("") +
+              "</span></div></div></div>",
+          )
+          .join("");
+        $("#plus").textContent =
+          "Plus " +
+          DATA.plus +
+          " more articles you revisited across three or more months, all-time.";
+
+        /* ---------- shape ---------- */
+        const PCT = DATA.once.n / DATA.once.of;
+        const donut = echarts.init($("#donut"), null, { renderer: "canvas" });
+        function drawDonut(p) {
+          donut.setOption({
+            series: [
+              {
+                type: "pie",
+                radius: ["76%", "92%"],
+                startAngle: 90,
+                silent: true,
+                label: { show: false },
+                labelLine: { show: false },
+                data: [
+                  { value: PCT * p, itemStyle: { color: "#7c5cff" } },
+                  {
+                    value: Math.max(0, 1 - PCT * p),
+                    itemStyle: { color: "#232a3b" },
+                  },
+                ],
+              },
+            ],
+          });
+        }
+        drawDonut(1);
+        addEventListener("resize", () => donut.resize());
+        $("#dcap").textContent =
+          DATA.once.n +
+          " of " +
+          DATA.once.of +
+          " articles were read exactly once.";
+        {
+          const oncePct = (100 * DATA.once.n) / (DATA.once.of || 1);
+          $("#shape-title").textContent =
+            oncePct >= 75
+              ? "Mostly one-offs, a few loves."
+              : oncePct >= 40
+                ? "A mix of new pages and old haunts."
+                : "You keep coming back.";
+        }
+        $("#facts").innerHTML = DATA.facts
+          .map(
+            (f) =>
+              '<div class="fact' +
+              (f.wide ? " wide" : "") +
+              '" data-r><b data-count="' +
+              f.n +
+              '" data-dec="' +
+              f.d +
+              '" data-suf="' +
+              f.s +
+              '">' +
+              f.n.toFixed(f.d) +
+              f.s +
+              "</b><p>" +
+              f.t +
+              "</p></div>",
+          )
+          .join("");
+
+        /* ---------- chronotype sky ---------- */
+        const SKY = [
+          [0, "#050816", "#0d1230"],
+          [5, "#0b0f2e", "#2b2252"],
+          [6.5, "#3a3b7a", "#e88a5b"],
+          [8, "#4d8fd0", "#a8d4f0"],
+          [12, "#3d86d6", "#9fd0f5"],
+          [17, "#4a7fc0", "#f0b46a"],
+          [18.5, "#4a3a7a", "#f08a4b"],
+          [20, "#231a4d", "#8a3f6e"],
+          [22, "#0b0b2a", "#1d1744"],
+          [24, "#050816", "#0d1230"],
+        ];
+        const hx = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+        const mixc = (a, b, t) => {
+          const A = hx(a),
+            B = hx(b);
+          return (
+            "rgb(" +
+            A.map((v, i) => Math.round(lerp(v, B[i], t))).join(",") +
+            ")"
+          );
+        };
+        const lum = (c) => {
+          const m = c.match(/\d+/g).map(Number);
+          return (m[0] + m[1] + m[2]) / 3;
+        };
+        const starG = $("#stars");
+        for (let i = 0; i < 46; i++) {
+          const s = document.createElementNS(NS, "circle");
+          s.setAttribute(
+            "cx",
+            (Math.abs(Math.sin(i * 12.9898) * 43758) % 1) * 1000,
+          );
+          s.setAttribute(
+            "cy",
+            (Math.abs(Math.sin(i * 78.233) * 12345) % 1) * 240,
+          );
+          s.setAttribute("r", 0.8 + (i % 3) * 0.5);
+          s.setAttribute("fill", "#fff");
+          s.setAttribute("opacity", 0.4 + (i % 4) * 0.15);
+          starG.appendChild(s);
+        }
+        $("#hist").innerHTML = DATA.hours
+          .map((v) => '<i class="hb" style="--h:' + v + '%"></i>')
+          .join("");
+        const hbs = $$("#hist .hb"),
+          slider = $("#hr");
+        function setSky(h) {
+          let a = SKY[0],
+            b = SKY[SKY.length - 1];
+          for (let i = 0; i < SKY.length - 1; i++)
+            if (h >= SKY[i][0] && h <= SKY[i + 1][0]) {
+              a = SKY[i];
+              b = SKY[i + 1];
+              break;
+            }
+          const t = (h - a[0]) / (b[0] - a[0] || 1),
+            top = mixc(a[1], b[1], t),
+            bot = mixc(a[2], b[2], t);
+          $("#s1").setAttribute("stop-color", top);
+          $("#s2").setAttribute("stop-color", bot);
+          starG.setAttribute("opacity", clamp(1 - lum(top) / 85, 0, 1));
+          const sunUp = h >= 6 && h <= 18;
+          const e = sunUp
+            ? Math.sin((Math.PI * (h - 6)) / 12)
+            : Math.sin(Math.PI * (((h - 18 + 24) % 24) / 12));
+          const x = 40 + (920 * h) / 24,
+            y = 300 - 240 * e,
+            orb = $("#orb"),
+            glow = $("#orbglow");
+          orb.setAttribute("cx", x);
+          orb.setAttribute("cy", y);
+          glow.setAttribute("cx", x);
+          glow.setAttribute("cy", y);
+          orb.setAttribute(
+            "fill",
+            sunUp
+              ? mixc("#ff8f55", "#ffe9a8", clamp(e * 1.6, 0, 1))
+              : "#e8ecf7",
+          );
+          glow.setAttribute("opacity", sunUp ? 0.9 : 0.35);
+          const hi = Math.floor(h) % 24;
+          hbs.forEach((el, k) => el.classList.toggle("on", k === hi));
+          const part =
+            hi >= 5 && hi < 12
+              ? "morning"
+              : hi >= 12 && hi < 17
+                ? "afternoon"
+                : hi >= 17 && hi < 22
+                  ? "evening"
+                  : "night";
+          $("#hrout").innerHTML =
+            "<b>" +
+            pad(hi) +
+            ":00</b> · " +
+            part +
+            " · " +
+            DATA.hourCounts[hi] +
+            " visits";
+        }
+        slider.addEventListener("input", () => setSky(+slider.value));
+        setSky(DATA.busiestHour);
+        {
+          const k = DATA.chrono || "reader",
+            art = /^[aeiou]/i.test(k) ? "an" : "a";
+          $("#chrono").textContent = art + " " + k + ".";
+        }
+
+        /* ---------- tweens ---------- */
+        const live = new Map();
+        function run(id, ms, fn, ease = E.out, delay = 0, init = true) {
+          if (init) fn(ease(0), 0);
+          if (reduce) {
+            fn(1, 1);
+            return;
+          }
+          let raf = 0,
+            to = 0,
+            dead = false;
+          to = setTimeout(() => {
+            const t0 = performance.now();
+            const step = (now) => {
+              if (dead) return;
+              const p = clamp((now - t0) / ms, 0, 1);
+              fn(ease(p), p);
+              if (p < 1) raf = requestAnimationFrame(step);
+            };
+            raf = requestAnimationFrame(step);
+          }, delay);
+          if (!live.has(id)) live.set(id, []);
+          live.get(id).push(() => {
+            dead = true;
+            clearTimeout(to);
+            cancelAnimationFrame(raf);
+          });
+        }
+        const stop = (id) => {
+          (live.get(id) || []).forEach((f) => f());
+          live.set(id, []);
+        };
+        const fmt = (el, v) =>
+          v.toFixed(+(el.dataset.dec || 0)) + (el.dataset.suf || "");
+
+        const ENTER = {
+          hours(id) {
+            ringIdle();
+            run(
+              id,
+              2600,
+              (p, raw) => {
+                const deg = p * 360;
+                drawRing((h) => E.out(clamp((deg - h * 15) / 48, 0, 1)), deg);
+              },
+              E.lin,
+              700,
+            );
+            run(
+              id,
+              900,
+              (p) => {
+                drawRing(() => 1, lerp(360, DATA.busiestHour * 15, p));
+              },
+              E.io,
+              3350,
+              false,
+            );
+          },
+          days(id, pg) {
+            const b = $$(".wb", pg);
+            run(
+              id,
+              1500,
+              (p, raw) =>
+                b.forEach(
+                  (el, i) =>
+                    (el.style.transform =
+                      "scaleY(" +
+                      E.out(clamp(raw * 1.6 - i * 0.12, 0, 1)) +
+                      ")"),
+                ),
+              E.lin,
+              500,
+            );
+          },
+          shape(id) {
+            run(id, 1700, (p) => drawDonut(p), E.out, 500);
+          },
+          chrono(id) {
+            run(
+              id,
+              3200,
+              (p) => {
+                const h = p * DATA.busiestHour;
+                setSky(h);
+                slider.value = Math.floor(h);
+              },
+              E.io,
+              600,
+            );
+          },
+        };
+        function enter(pg) {
+          const id = pg.dataset.id;
+          $$("[data-count]", pg).forEach((el) =>
+            run(
+              id,
+              1700,
+              (p) => {
+                el.textContent = fmt(el, p * +el.dataset.count);
+              },
+              E.expo,
+              450,
+            ),
+          );
+          if (ENTER[id]) ENTER[id](id, pg);
+        }
+
+        /* ---------- constellation canvas ---------- */
+        const cv = $("#fx"),
+          cx = cv.getContext("2d");
+        let W = 0,
+          H = 0,
+          nodes = [];
+        const ACC = {
+          violet: hx("#7c5cff"),
+          teal: hx("#22d3a7"),
+          warm: hx("#ff8a4c"),
+        };
+        let col = ACC.violet.slice(),
+          tgt = ACC.violet;
+        const mouse = { x: -999, y: -999 };
+        const mk = () => ({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          dx: (Math.random() - 0.5) * 0.32,
+          dy: (Math.random() - 0.5) * 0.32,
+          kx: 0,
+          ky: 0,
+          r: 0.8 + Math.random() * 1.8,
+          l: null,
+        });
+        function resize() {
+          const DPR = Math.min(2, devicePixelRatio || 1);
+          W = innerWidth;
+          H = innerHeight;
+          cv.width = W * DPR;
+          cv.height = H * DPR;
+          cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+          const n = W < 700 ? 42 : Math.min(110, Math.round((W * H) / 16000));
+          while (nodes.length < n) nodes.push(mk());
+          nodes.length = n;
+          nodes.forEach((o, i) => {
+            o.l = LABELS[i] || null;
+          });
+          if (reduce) frame();
+        }
+        function frame() {
+          for (let k = 0; k < 3; k++) col[k] += (tgt[k] - col[k]) * 0.06;
+          const rgb =
+            Math.round(col[0]) +
+            "," +
+            Math.round(col[1]) +
+            "," +
+            Math.round(col[2]);
+          cx.clearRect(0, 0, W, H);
+          for (const o of nodes) {
+            if (!reduce) {
+              const mx = o.x - mouse.x,
+                my = o.y - mouse.y,
+                d = Math.hypot(mx, my);
+              if (d < 150 && d > 0) {
+                const f = (1 - d / 150) * 0.5;
+                o.kx += (mx / d) * f;
+                o.ky += (my / d) * f;
+              }
+              o.x += o.dx + o.kx;
+              o.y += o.dy + o.ky;
+              o.kx *= 0.94;
+              o.ky *= 0.94;
+              if (o.x < -20) o.x = W + 20;
+              else if (o.x > W + 20) o.x = -20;
+              if (o.y < -20) o.y = H + 20;
+              else if (o.y > H + 20) o.y = -20;
+            }
+          }
+          cx.lineWidth = 0.7;
+          for (let i = 0; i < nodes.length; i++) {
+            const a = nodes[i];
+            for (let j = i + 1; j < nodes.length; j++) {
+              const b = nodes[j],
+                dx = a.x - b.x,
+                dy = a.y - b.y,
+                d2 = dx * dx + dy * dy;
+              if (d2 < 16900) {
+                cx.strokeStyle =
+                  "rgba(" +
+                  rgb +
+                  "," +
+                  ((1 - Math.sqrt(d2) / 130) * 0.3).toFixed(3) +
+                  ")";
+                cx.beginPath();
+                cx.moveTo(a.x, a.y);
+                cx.lineTo(b.x, b.y);
+                cx.stroke();
+              }
+            }
+          }
+          cx.font =
+            "11px " +
+            getComputedStyle(document.documentElement).getPropertyValue(
+              "--f-mono",
+            );
+          for (const o of nodes) {
+            cx.fillStyle = "rgba(" + rgb + ",.85)";
+            cx.beginPath();
+            cx.arc(o.x, o.y, o.r, 0, 6.2832);
+            cx.fill();
+            if (Math.abs(o.ky) > 1.2 || Math.abs(o.kx) > 1.2) {
+              cx.strokeStyle = "rgba(" + rgb + ",.5)";
+              cx.lineWidth = o.r;
+              cx.beginPath();
+              cx.moveTo(o.x, o.y);
+              cx.lineTo(o.x - o.kx * 3, o.y - o.ky * 3);
+              cx.stroke();
+              cx.lineWidth = 0.7;
+            }
+            if (o.l) {
+              cx.fillStyle = "rgba(236,239,246,.3)";
+              cx.fillText(o.l, o.x + 8, o.y + 3);
+            }
+          }
+          if (!reduce) requestAnimationFrame(frame);
+        }
+        function burst(dir) {
+          if (reduce) return;
+          nodes.forEach((o) => {
+            o.ky -= dir * (4 + Math.random() * 9);
+            o.kx += (Math.random() - 0.5) * 3;
+          });
+        }
+        addEventListener("resize", resize);
+        addEventListener("pointermove", (e) => {
+          mouse.x = e.clientX;
+          mouse.y = e.clientY;
+          const g = $(".glow");
+          g.style.setProperty("--mx", e.clientX + "px");
+          g.style.setProperty("--my", e.clientY + "px");
+        });
+        addEventListener("pointerleave", () => {
+          mouse.x = mouse.y = -999;
+        });
+        resize();
+        if (!reduce) requestAnimationFrame(frame);
+
+        /* ---------- pager ---------- */
+        const pages = $$(".page"),
+          N = pages.length;
+        let cur = -1,
+          locked = false;
+        $("#tot").textContent = pad(N);
+        const dotsEl = $("#dots");
+        pages.forEach((p, i) => {
+          p.querySelectorAll("[data-r]").forEach((el, k) =>
+            el.style.setProperty("--i", k),
+          );
+          const b = document.createElement("button");
+          b.type = "button";
+          b.setAttribute("aria-label", "Go to " + p.dataset.title);
+          b.innerHTML = "<span>" + p.dataset.title + "</span>";
+          b.addEventListener("click", () => go(i));
+          dotsEl.appendChild(b);
+        });
+        const dotBtns = $$("button", dotsEl);
+        function go(i) {
+          i = clamp(i, 0, N - 1);
+          if (i === cur) return;
+          const dir = i > cur ? 1 : -1,
+            first = cur < 0;
+          if (!first) stop(pages[cur].dataset.id);
+          cur = i;
+          pages.forEach((p, k) => {
+            p.classList.toggle("is-active", k === i);
+            p.classList.toggle("is-before", k < i);
+            p.classList.toggle("is-after", k > i);
+          });
+          const pg = pages[i];
+          pg.scrollTop = 0;
+          document.body.dataset.accent = pg.dataset.accent;
+          tgt = ACC[pg.dataset.accent];
+          dotBtns.forEach((b, k) => {
+            b.classList.toggle("on", k === i);
+            if (k === i) b.setAttribute("aria-current", "page");
+            else b.removeAttribute("aria-current");
+          });
+          $("#cnt").textContent = pad(i + 1);
+          $("#ptitle").textContent = pg.dataset.title;
+          $("#bar").style.transform = "scaleX(" + i / (N - 1) + ")";
+          $("#live").textContent =
+            pg.dataset.title + ", page " + (i + 1) + " of " + N;
+          const gh = $("#ghost");
+          gh.textContent = pad(i + 1);
+          gh.style.setProperty("--gd", dir * 60 + "px");
+          gh.classList.remove("swap");
+          void gh.offsetWidth;
+          gh.classList.add("swap");
+          if (!first) burst(dir);
+          enter(pg);
+          try {
+            history.replaceState(null, "", "#" + pg.dataset.id);
+          } catch (e) {}
+          locked = true;
+          setTimeout(
+            () => {
+              locked = false;
+            },
+            reduce ? 60 : 1000,
+          );
+        }
+        const canScroll = (pg, dy) =>
+          dy > 0
+            ? pg.scrollTop + pg.clientHeight < pg.scrollHeight - 3
+            : pg.scrollTop > 3;
+
+        let lastW = 0,
+          prevAbs = 0;
+        addEventListener(
+          "wheel",
+          (e) => {
+            const dy = e.deltaY;
+            if (!dy || Math.abs(e.deltaX) > Math.abs(dy)) return;
+            const pg = pages[cur];
+            if (canScroll(pg, dy)) {
+              return;
+            }
+            e.preventDefault();
+            const now = performance.now(),
+              a = Math.abs(dy);
+            const decaying = a <= prevAbs && now - lastW < 120;
+            lastW = now;
+            prevAbs = a;
+            if (locked || decaying || a < 4) return;
+            go(cur + (dy > 0 ? 1 : -1));
+          },
+          { passive: false },
+        );
+
+        let t0 = null;
+        addEventListener(
+          "touchstart",
+          (e) => {
+            const t = e.touches[0];
+            t0 = { x: t.clientX, y: t.clientY, top: pages[cur].scrollTop };
+          },
+          { passive: true },
+        );
+        addEventListener(
+          "touchend",
+          (e) => {
+            if (!t0) return;
+            const t = e.changedTouches[0],
+              dx = t.clientX - t0.x,
+              dy = t.clientY - t0.y,
+              moved = pages[cur].scrollTop !== t0.top;
+            const tgtEl = e.target;
+            t0 = null;
+            if (
+              moved ||
+              locked ||
+              Math.abs(dy) < 52 ||
+              Math.abs(dy) < Math.abs(dx) * 1.4
+            )
+              return;
+            if (tgtEl.closest && tgtEl.closest("input,#ring")) return;
+            go(cur + (dy < 0 ? 1 : -1));
+          },
+          { passive: true },
+        );
+
+        addEventListener("keydown", (e) => {
+          const el = e.target;
+          if (
+            el.matches &&
+            el.matches("input[type=range]") &&
+            e.key.startsWith("Arrow")
+          )
+            return;
+          if (
+            el.matches &&
+            el.matches("button") &&
+            (e.key === " " || e.key === "Enter")
+          )
+            return;
+          const k = e.key;
+          if (
+            k === "ArrowDown" ||
+            k === "PageDown" ||
+            k === " " ||
+            k === "ArrowRight"
+          ) {
+            e.preventDefault();
+            if (!locked) go(cur + 1);
+          } else if (k === "ArrowUp" || k === "PageUp" || k === "ArrowLeft") {
+            e.preventDefault();
+            if (!locked) go(cur - 1);
+          } else if (k === "Home") {
+            e.preventDefault();
+            go(0);
+          } else if (k === "End") {
+            e.preventDefault();
+            go(N - 1);
+          }
+        });
+        const fromHash = () => {
+          const h = location.hash.slice(1),
+            i = pages.findIndex((p) => p.dataset.id === h);
+          return i < 0 ? 0 : i;
+        };
+        addEventListener("hashchange", () => {
+          const i = fromHash();
+          if (i !== cur) go(i);
+        });
+        go(fromHash());
+      })();
+    </script>
+  </body>
+</html>
