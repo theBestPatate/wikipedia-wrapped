@@ -11,6 +11,18 @@ So there it is, Wikipedia Wrapped.
 
 Everything runs locally, so it's totally anonymous: nothing ever leaves your machine.
 
+## Download
+Grab the binary for your platform from the [latest release](https://github.com/theBestPatate/wikipedia-wrapped/releases/latest):
+
+| Platform | Download |
+|---|---|
+| Linux (x86_64) | [wikipedia-wrapped-linux-x86_64](https://github.com/theBestPatate/wikipedia-wrapped/releases/latest/download/wikipedia-wrapped-linux-x86_64) |
+| macOS (Apple Silicon) | [wikipedia-wrapped-macos-arm64](https://github.com/theBestPatate/wikipedia-wrapped/releases/latest/download/wikipedia-wrapped-macos-arm64) |
+| macOS (Intel) | [wikipedia-wrapped-macos-x86_64](https://github.com/theBestPatate/wikipedia-wrapped/releases/latest/download/wikipedia-wrapped-macos-x86_64) |
+| Windows (x86_64) | [wikipedia-wrapped-windows-x86_64.exe](https://github.com/theBestPatate/wikipedia-wrapped/releases/latest/download/wikipedia-wrapped-windows-x86_64.exe) |
+
+On Linux and macOS, make it executable first: `chmod +x wikipedia-wrapped-...`. The binaries are unsigned, so macOS Gatekeeper and Windows SmartScreen may warn on first launch.
+
 ## Requirements
 Nothing to install. The SQLite engine is bundled into the binary.
 
